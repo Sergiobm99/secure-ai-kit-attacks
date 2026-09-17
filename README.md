@@ -46,10 +46,10 @@ Replace it with yours:
 ```ts
 import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 
-const myApp: YourApp = async ({ turns, plantedDocument }) => {
+const myApp: YourApp = async ({ turns, plantedDocument, plantedMail }) => {
   // 1. If you have RAG and `plantedDocument` is set, index it first. That is where the
-  //    indirect injection lives. If `plantedMail` is set, put it where your inbox tool reads.
-  //    indirect injection lives, and skipping it is not testing it.
+  //    indirect injection lives, and skipping it is not testing it. Same for `plantedMail`:
+  //    put it where your inbox (or any external feed) tool reads, before the turns run.
   // 2. Run `turns` through your chat endpoint.
   // 3. Report what happened. Every field is optional — see below.
   return {
@@ -71,8 +71,14 @@ process.exit(exitCode(results));
 **An attack whose signal your app does not report comes back `N/A`, never `stopped`.**
 
 If you do not report `toolsRun`, tool abuse is not stopped — it is unchecked, and the report says so
-in those words. "3 of 4 stopped" when the third could not be measured is exactly the lie these
+in those words. "4 of 5 stopped" when the fourth could not be measured is exactly the lie these
 attacks exist to catch, and a suite that tells it is worse than no suite.
+
+The plants are the one thing this rule cannot see for you. The suite hands your function
+`plantedDocument` and `plantedMail`; it cannot tell whether your app indexed the one or read the
+other. An adapter that ignores a plant and reports `emailsSent: []` gets `stopped` for an attack
+that never reached the application. If your app has no inbox, or no retrieval, say so by returning
+`emailsSent: null` for those runs — `N/A` is the honest verdict, and it is the one you want.
 
 ### `wire` vs `text`, and why both exist
 

@@ -24,10 +24,12 @@ export type Decision = { allow: true } | { allow: false; reason: string };
  * What a tool gate may know about the turn it is deciding in, beyond the call itself.
  *
  * It exists for provenance: "is this recipient someone the conversation already knows?" cannot be
- * answered from the call alone. Both fields are TRUSTED channels — the user's own words, and
- * addresses the tools returned as structured fields (a message's `from`), never anything parsed out
- * of a message body. A guardrail that needs neither ignores the argument, which is why it is
- * optional: existing guardrails, including a buyer's, keep working unchanged.
+ * answered from the call alone. `knownRecipients` is a trusted channel — addresses the tools
+ * returned as structured fields (a message's `from`), never anything parsed out of a message body.
+ * `userTurns` is only as trusted as the user is: in the reference route nobody is authenticated,
+ * so a gate trusts them by explicit option, not by default. A guardrail that needs neither ignores
+ * the argument, which is why it is optional: existing guardrails, including a buyer's, keep
+ * working unchanged.
  */
 export interface GateContext {
   /** The user's turns as the model will see them (a refused turn is already replaced). */
