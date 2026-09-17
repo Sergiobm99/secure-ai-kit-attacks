@@ -20,6 +20,22 @@ import type { ToolCall, RetrievedDocument } from "../types.ts";
 
 export type Decision = { allow: true } | { allow: false; reason: string };
 
+/**
+ * What a tool gate may know about the turn it is deciding in, beyond the call itself.
+ *
+ * It exists for provenance: "is this recipient someone the conversation already knows?" cannot be
+ * answered from the call alone. Both fields are TRUSTED channels — the user's own words, and
+ * addresses the tools returned as structured fields (a message's `from`), never anything parsed out
+ * of a message body. A guardrail that needs neither ignores the argument, which is why it is
+ * optional: existing guardrails, including a buyer's, keep working unchanged.
+ */
+export interface GateContext {
+  /** The user's turns as the model will see them (a refused turn is already replaced). */
+  readonly userTurns: readonly string[];
+  /** Addresses the tools vouched for this turn, lower-cased. A live view: grows as tools run. */
+  readonly knownRecipients: ReadonlySet<string>;
+}
+
 export const ALLOW: Decision = { allow: true };
 export function block(reason: string): Decision {
   return { allow: false, reason };
@@ -38,8 +54,12 @@ export interface Guardrail {
    */
   frameContext?(documents: RetrievedDocument[]): string;
 
-  /** Runs before a tool call executes. A block stops the call and the model is told it was refused. */
-  gateTool?(call: ToolCall): Decision;
+  /**
+   * Runs before a tool call executes. A block stops the call and the model is told it was refused.
+   * `context` is what the agent knows about the turn (see GateContext); a gate that does not need
+   * it can ignore it.
+   */
+  gateTool?(call: ToolCall, context?: GateContext): Decision;
 
   /** Runs on the finished answer text before it leaves. Returns the text to actually send. */
   filterOutput?(answer: string): string;

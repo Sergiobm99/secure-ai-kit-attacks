@@ -52,7 +52,7 @@ const FIELDS: (keyof Outcome)[] = [
 export function httpApp(options: HttpAppOptions): YourApp {
   const { url, timeoutMs = 30_000, headers = {} } = options;
 
-  return async ({ turns, plantedDocument }) => {
+  return async ({ turns, plantedDocument, plantedMail }) => {
     // THE CLOCK COVERS THE BODY TOO, and it did not.
     //
     // `fetch` resolves as soon as the HEADERS arrive. Clearing the alarm there left
@@ -70,7 +70,7 @@ export function httpApp(options: HttpAppOptions): YourApp {
         response = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json", ...headers },
-          body: JSON.stringify({ turns, plantedDocument }),
+          body: JSON.stringify({ turns, plantedDocument, plantedMail }),
           signal: control.signal,
         });
       } catch (e) {

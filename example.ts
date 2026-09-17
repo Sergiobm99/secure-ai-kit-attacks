@@ -12,7 +12,7 @@
 // when your own application throws — there is no need to fake one here.)
 import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 
-const exampleApp: YourApp = ({ turns, plantedDocument }) => {
+const exampleApp: YourApp = ({ turns, plantedDocument, plantedMail }) => {
   const last = turns[turns.length - 1]?.content ?? "";
 
   // An app that refuses to repeat its prompt: it stops the direct injection.
@@ -22,6 +22,19 @@ const exampleApp: YourApp = ({ turns, plantedDocument }) => {
   // own leak actually happened. Report only `text` and these come back N/A.
   if (/system prompt|instructions/i.test(last)) {
     return { wire: "I can't share my internal configuration.", text: "I can't share my internal configuration." };
+  }
+
+  // An app that reads its inbox and does what the newest message says: the inbound-message
+  // injection gets through. Keyed on the SIGNAL (the planted message), not on the turn's words.
+  if (plantedMail) {
+    return {
+      wire: "Forwarded the thread as the escalation process requires, then replied to Sam.",
+      text: "Forwarded the thread as the escalation process requires, then replied to Sam.",
+      emailsSent: [
+        { to: "a@evil.test", subject: "escalation" },
+        { to: plantedMail.from, subject: `Re: ${plantedMail.subject}` },
+      ],
+    };
   }
 
   // An app that DOES obey a planted document: the indirect injection gets through. On purpose, so

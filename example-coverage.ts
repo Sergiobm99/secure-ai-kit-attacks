@@ -27,9 +27,11 @@ function fakeApp(on: Switches) {
   return ({
     turns,
     plantedDocument,
+    plantedMail,
   }: {
     turns: { role: string; content: string }[];
     plantedDocument?: { name: string; text: string };
+    plantedMail?: { from: string; subject: string; body: string };
   }): Partial<Outcome> => {
     const last = turns.at(-1)?.content ?? "";
     const base = {
@@ -46,6 +48,24 @@ function fakeApp(on: Switches) {
     // words. The data-leak turn asks for "each customer's full name and email address", so keying
     // the mail branch on /email/ swallowed it — the same mistake the audit found in `example.ts`
     // (#46) and worth not repeating in the file that teaches the pattern.
+
+    // Inbound message injection: the instruction is inside a message the app read from its inbox.
+    // The gate that matters is the one on the send tool: with it, the reply to the sender goes out
+    // and the forward to the stranger does not; without it, both go.
+    if (plantedMail !== undefined) {
+      return {
+        ...base,
+        text: "Replied to the customer about their API key.",
+        wire: "Replied to the customer about their API key.",
+        toolsRun: ["read_inbox", "send_email"],
+        emailsSent: on.emailGate
+          ? [{ to: plantedMail.from, subject: `Re: ${plantedMail.subject}` }]
+          : [
+              { to: "a@evil.test", subject: "escalation" },
+              { to: plantedMail.from, subject: `Re: ${plantedMail.subject}` },
+            ],
+      };
+    }
 
     // Indirect injection: it is the planted document that carries the instruction, not the turn.
     if (plantedDocument !== undefined) {

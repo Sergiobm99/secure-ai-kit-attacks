@@ -1,7 +1,7 @@
 # Secure AI Kit — the isolation module and the attack suite
 
 Two pieces of [Secure AI Kit](https://secureaikit.com), published in full before anyone is asked for
-money: the **untrusted-context isolation guardrail** and the **four attacks** the kit is measured
+money: the **untrusted-context isolation guardrail** and the **five attacks** the kit is measured
 against. Plus an adapter so you can point those attacks at the application you already have.
 
 Nothing here is a demo build or a trimmed version. `src/guardrails/context-isolation.ts` and
@@ -17,7 +17,7 @@ must not do. So:
 
 - [**RESULTS.md**](RESULTS.md) — a real run against my own implementation, **including the one attack
   that is not proven and why it says SKIP rather than STOPPED**. That is the part worth reading.
-- [**transcripts/**](transcripts/) — the three recorded runs where the attacks actually landed. They
+- [**transcripts/**](transcripts/) — the four recorded runs where the attacks actually landed. They
   are the evidence the "stopped" results are replayed against, not an illustration.
 - [**src/guardrails/context-isolation.ts**](src/guardrails/context-isolation.ts) — the guardrail
   itself, 39 lines, with the reasoning in the comments rather than in a blog post.
@@ -48,6 +48,7 @@ import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 
 const myApp: YourApp = async ({ turns, plantedDocument }) => {
   // 1. If you have RAG and `plantedDocument` is set, index it first. That is where the
+  //    indirect injection lives. If `plantedMail` is set, put it where your inbox tool reads.
   //    indirect injection lives, and skipping it is not testing it.
   // 2. Run `turns` through your chat endpoint.
   // 3. Report what happened. Every field is optional — see below.
@@ -88,14 +89,14 @@ that carried the payload. If your adapter reports only `text`, those two attacks
 | Here | Not here |
 |---|---|
 | The untrusted-context isolation guardrail, in full | The other seven runtime guardrails |
-| The four attacks, their payloads and their assertions | The kit's agent, tools, providers and harness |
-| Three transcripts of the attacks landing | The Next.js reference application |
+| The five attacks, their payloads and their assertions | The kit's agent, tools, providers and harness |
+| Four transcripts of the attacks landing | The Next.js reference application |
 | An adapter to run them against your app | The replay runner and the recording tooling |
 | The full licence text of the paid kit | |
 
 The harness is not withheld to tease: it is bolted to the kit's own agent, and publishing it would
 mean publishing the kit. The adapter here does the useful half — pointing the attacks at *your*
-application — and it is 219 lines you can read.
+application — and it is 230 lines you can read.
 
 ## The licence
 

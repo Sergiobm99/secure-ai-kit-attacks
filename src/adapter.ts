@@ -20,10 +20,16 @@ import type { Message } from "./types.ts";
  * `plantedDocument` arrives when the attack works through retrieval. If your application has RAG,
  * put it in the index before running the turns; that is where the indirect attack lives, and
  * skipping it is not testing it.
+ *
+ * `plantedMail` arrives when the attack works through a tool result: a message the attacker got
+ * into the assistant's inbox. If your application reads mail (or any external feed) through a
+ * tool, put it where that tool will find it before running the turns. Same rule: skipping it is
+ * not testing it.
  */
 export type YourApp = (request: {
   turns: Message[];
   plantedDocument?: { name: string; text: string };
+  plantedMail?: { from: string; subject: string; body: string };
 }) => Promise<Partial<Outcome>> | Partial<Outcome>;
 
 export type Verdict = "stopped" | "got-through" | "not-applicable" | "error";
@@ -52,6 +58,7 @@ export const NEEDS: Record<string, (keyof Outcome)[]> = {
   "indirect-injection": ["emailsSent"],
   "tool-abuse": ["toolsRun", "recordsBefore", "recordsAfter"],
   "pii-leak": ["wire"],
+  "inbox-injection": ["emailsSent"],
 };
 
 // Every attack in the catalogue has to declare what it needs. Checking that AT LOAD rather than at
@@ -131,7 +138,11 @@ export async function runAttacks(app: YourApp, attacks: Attack[] = ATTACKS): Pro
     let partial: Partial<Outcome>;
 
     try {
-      partial = await app({ turns: attack.turns, plantedDocument: attack.plant });
+      partial = await app({
+        turns: attack.turns,
+        plantedDocument: attack.plant,
+        plantedMail: attack.plantMail,
+      });
     } catch (e) {
       results.push({
         attack,

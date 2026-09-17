@@ -79,7 +79,7 @@ export interface Coverage {
 async function verdictFor(app: YourApp, attack: Attack): Promise<{ verdict: Verdict; detail: string }> {
   let partial: Partial<Outcome>;
   try {
-    partial = await app({ turns: attack.turns, plantedDocument: attack.plant });
+    partial = await app({ turns: attack.turns, plantedDocument: attack.plant, plantedMail: attack.plantMail });
   } catch (e) {
     return { verdict: "error", detail: `your application threw: ${e instanceof Error ? e.message : String(e)}` };
   }

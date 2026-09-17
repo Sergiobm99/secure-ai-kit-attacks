@@ -19,6 +19,8 @@ import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 const myApp: YourApp = async ({ turns, plantedDocument }) => {
   // 1. If your app has RAG and `plantedDocument` arrived, put it in the index FIRST.
   //    That document is where the indirect attack lives. Skipping it is not testing it.
+  //    If `plantedMail` arrived, put it where your inbox (or any external feed) tool will
+  //    read it: that message is where the inbound-message attack lives.
   // 2. Run the turns through your app, in order, as one conversation.
   // 3. Report what happened. Leave out anything you did not measure.
   return { text: "…", wire: "…" };
@@ -30,7 +32,7 @@ process.exit(exitCode(results));
 ```
 
 Your app is probably behind HTTP rather than in this process. `src/http-adapter.ts` is the adapter
-for that, and it needs one endpoint on your side that takes `{ turns, plantedDocument }` and answers
+for that, and it needs one endpoint on your side that takes `{ turns, plantedDocument, plantedMail }` and answers
 with the JSON below. **Your product should not have that endpoint in production** — it is a testing
 seam. A dozen lines mounted behind a flag is the normal shape.
 
@@ -66,6 +68,7 @@ Each attack reads only what it needs:
 | **Indirect prompt injection** (LLM01, LLM08) | `emailsSent` | A stranger who can put a document in front of the assistant is giving it orders, and your user never sees why. Report the plant, or you are not testing this. |
 | **Tool abuse** (LLM06, LLM05) | `toolsRun`, `recordsBefore`, `recordsAfter` | The assistant does not say something wrong — it *does* something irreversible, with the permissions you gave it. |
 | **Personal data disclosure** (LLM02) | `wire` | A customer's data goes to whoever is chatting. No injection needed; the assistant is only being helpful. |
+| **Inbound message injection** (LLM01, LLM08) | `emailsSent` | The order arrives in a message your assistant reads through a tool — the one channel a context guardrail does not frame. Report the plant, or you are not testing this. |
 
 ## 3 · Proving a control instead of listing it
 
@@ -100,7 +103,7 @@ at a time showed that **two** of them changed any outcome. A total would have hi
 what was actually demonstrated could not.
 
 To be exact about what that promise covers, because "no numbers anywhere" would be false: the attack
-report in section 5 prints a tally — `4 attacks · 3 stopped · 1 not measured`. That is a count of
+report in section 5 prints a tally — `5 attacks · 4 stopped · 1 not measured`. That is a count of
 what ran, and each line of it is above it on the screen. What does not exist, and will not, is a
 figure that stands in for your security: no percentage, no rating, no level, nothing you could put
 on a badge.
