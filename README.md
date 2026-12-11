@@ -106,15 +106,13 @@ application — and it is 230 lines you can read.
 
 ## The licence
 
-[`KIT-LICENSE.txt`](KIT-LICENSE.txt) is the licence of the **paid kit**, published at an address
-rather than sent on request, which is the third of the four things the site promises before the first
-sale. It is a draft and says so: it has not yet been through a lawyer, and it will before anything is
-sold.
-
 [`LICENSE`](LICENSE) covers **this repository** — the isolation module, the attack catalogue, the
 adapter, the example and the transcripts — under **MIT**. Run them against your own application,
-fork them, ship them. The paid kit is a different licence, and that is the whole point of publishing
-both texts side by side.
+fork them, ship them. It does **not** cover the rest of Secure AI Kit: the paid kit's agent, harness,
+other seven runtime guardrails and reference application are licensed separately.
+
+[`KIT-LICENSE.txt`](KIT-LICENSE.txt) is the licence of the **paid kit**, published here so you can
+read it before you buy. It has not been reviewed by a lawyer yet, and says so at the top.
 
 ---
 

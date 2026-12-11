@@ -19,16 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
---------------------------------------------------------------------------------
-
-SCOPE, said plainly so nobody has to guess.
-
-This MIT licence covers THIS REPOSITORY: the untrusted-context isolation module,
-the attack catalogue, the adapter, the example and the recorded transcripts. Use
-them, run them against your own application, fork them, ship them.
-
-It does NOT cover the rest of Secure AI Kit. The paid kit -- its agent, harness,
-the other seven runtime guardrails and the reference application -- is licensed
-separately, and the text of that licence is published here as KIT-LICENSE.txt so
-you can read it before deciding anything.
