@@ -153,7 +153,7 @@ for fuente in sorted(PUB.glob("src/**/*.ts")) + sorted(PUB.glob("*.ts")):
         failures += 1
 
 # 2. Lo que no puede llevarla entra por el otro camino, y ese camino tiene que estar escrito.
-licencia = (PUB / "KIT-LICENSE.txt").read_text(encoding="utf-8")
+licencia = (PUB / "paid-kit/KIT-LICENSE.txt").read_text(encoding="utf-8")
 if "secure-ai-kit-attacks" not in licencia:
     print("!! KIT-LICENSE.txt: la valvula no nombra el repositorio publico, y los transcripts")
     print("   son JSON: no pueden llevar cabecera, asi que ese es su unico camino.")
@@ -162,7 +162,7 @@ if "secure-ai-kit-attacks" not in licencia:
 # 3. Y la copia publicada del KIT-LICENSE es la que se vende, byte a byte. Dos textos legales que se
 #    separan son peores que uno: el comprador lee uno y firma el otro.
 kit_licencia = (KIT / "LICENSE").read_bytes()
-if kit_licencia != (PUB / "KIT-LICENSE.txt").read_bytes():
+if kit_licencia != (PUB / "paid-kit/KIT-LICENSE.txt").read_bytes():
     print("!! KIT-LICENSE.txt no es byte a byte el LICENSE del kit; se han separado.")
     failures += 1
 

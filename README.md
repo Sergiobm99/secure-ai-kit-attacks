@@ -111,7 +111,7 @@ adapter, the example and the transcripts — under **MIT**. Run them against you
 fork them, ship them. It does **not** cover the rest of Secure AI Kit: the paid kit's agent, harness,
 other seven runtime guardrails and reference application are licensed separately.
 
-[`KIT-LICENSE.txt`](KIT-LICENSE.txt) is the licence of the **paid kit**, published here so you can
+[`paid-kit/KIT-LICENSE.txt`](paid-kit/KIT-LICENSE.txt) is the licence of the **paid kit**, published here so you can
 read it before you buy. It has not been reviewed by a lawyer yet, and says so at the top.
 
 ---
