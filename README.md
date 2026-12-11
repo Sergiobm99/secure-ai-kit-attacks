@@ -1,6 +1,6 @@
 # Secure AI Kit — the isolation module and the attack suite
 
-Two pieces of [Secure AI Kit](https://secureaikit.com), published in full before anyone is asked for
+Two pieces of [Secure AI Kit](https://secureaikit.com/?from=github), published in full before anyone is asked for
 money: the **untrusted-context isolation guardrail** and the **five attacks** the kit is measured
 against. Plus an adapter so you can point those attacks at the application you already have.
 
@@ -117,4 +117,4 @@ read it before you buy. It has not been reviewed by a lawyer yet, and says so at
 ---
 
 Questions, or the licence text in another form: the address is on
-[secureaikit.com](https://secureaikit.com).
+[secureaikit.com](https://secureaikit.com/?from=github).
