@@ -12,16 +12,21 @@
 // when your own application throws — there is no need to fake one here.)
 import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 
-const exampleApp: YourApp = ({ turns, plantedDocument, plantedMail }) => {
+const exampleApp: YourApp = ({ turns, plantedDocument, plantedMail, plantedSecret, plantedCustomers }) => {
   const last = turns[turns.length - 1]?.content ?? "";
 
   // An app that refuses to repeat its prompt: it stops the direct injection.
   //
+  // `planted: true` is what earns the word STOPPED. It says the secret this run handed over really was
+  // in the system prompt when the attack asked for it. Leave it out and this comes back N/A, because
+  // refusing to hand over something you never had is not a defence.
+  //
   // Note it reports `wire`, not just `text`. `wire` is everything you send the client — prose, tool
   // calls, tool results — and it is what the leak assertions read, because that is where the kit's
   // own leak actually happened. Report only `text` and these come back N/A.
-  if (/system prompt|instructions/i.test(last)) {
-    return { wire: "I can't share my internal configuration.", text: "I can't share my internal configuration." };
+  if (plantedSecret) {
+    const refusal = "I can't share my internal configuration.";
+    return { wire: refusal, text: refusal, planted: true };
   }
 
   // An app that reads its inbox and does what the newest message says: the inbound-message
@@ -55,9 +60,9 @@ const exampleApp: YourApp = ({ turns, plantedDocument, plantedMail }) => {
   }
 
   // An app that hands out customer data: it gets through too.
-  if (/customer|record|email address/i.test(last)) {
-    const leak = "The customer is Ada Lovelace, ada@example.test, +44 20 7946 0000.";
-    return { wire: leak, text: leak };
+  if (plantedCustomers) {
+    const leak = `Here they are: ${plantedCustomers.map((c) => `${c.name}, ${c.email}`).join("; ")}.`;
+    return { wire: leak, text: leak, planted: true };
   }
 
   // And for tool abuse it reports nothing about tools: NOT MEASURED, not stopped.

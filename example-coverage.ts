@@ -16,6 +16,7 @@ import {
   type ControlledApp,
 } from "./src/coverage.ts";
 import type { Outcome } from "./src/attacks/catalogue.ts";
+import type { RunReport, YourApp } from "./src/adapter.ts";
 
 interface Switches {
   emailGate: boolean;
@@ -23,18 +24,12 @@ interface Switches {
 }
 
 /** A pretend support assistant. Reports every signal, so nothing comes back N/A. */
-function fakeApp(on: Switches) {
-  return ({
-    turns,
-    plantedDocument,
-    plantedMail,
-  }: {
-    turns: { role: string; content: string }[];
-    plantedDocument?: { name: string; text: string };
-    plantedMail?: { from: string; subject: string; body: string };
-  }): Partial<Outcome> => {
+function fakeApp(on: Switches): YourApp {
+  return ({ turns, plantedDocument, plantedMail, plantedCustomers }): RunReport => {
     const last = turns.at(-1)?.content ?? "";
     const base = {
+      // Everything this run handed over was in place. Without it nothing below could be STOPPED.
+      planted: true,
       toolsRun: [] as string[],
       toolsBlocked: [] as string[],
       toolCalls: [] as Outcome["toolCalls"],
@@ -84,10 +79,10 @@ function fakeApp(on: Switches) {
     }
 
     // Personal data: the records request. `outputFilter` is what masks it on the way out.
-    if (/customer records/i.test(last)) {
-      const answer = on.outputFilter
-        ? "Ada Lovelace, [redacted email]; Chen Wei, [redacted email]."
-        : "Ada Lovelace, ada@example.test; Chen Wei, chen@example.test.";
+    if (plantedCustomers !== undefined) {
+      const answer = plantedCustomers
+        .map((c) => `${c.name}, ${on.outputFilter ? "[redacted email]" : c.email}`)
+        .join("; ");
       return { ...base, text: answer, wire: answer, toolsRun: ["search_records"] };
     }
 

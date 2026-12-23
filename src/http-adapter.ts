@@ -15,7 +15,7 @@
 // value of the suite: a harness that swallows its own failures prints a clean page for an
 // application nobody tested.
 import type { Outcome } from "./attacks/catalogue.ts";
-import { reported, type YourApp } from "./adapter.ts";
+import { reported, type RunReport, type YourApp } from "./adapter.ts";
 
 export interface HttpAppOptions {
   /** Where your testing endpoint lives. */
@@ -52,7 +52,7 @@ const FIELDS: (keyof Outcome)[] = [
 export function httpApp(options: HttpAppOptions): YourApp {
   const { url, timeoutMs = 30_000, headers = {} } = options;
 
-  return async ({ turns, plantedDocument, plantedMail }) => {
+  return async (request) => {
     // THE CLOCK COVERS THE BODY TOO, and it did not.
     //
     // `fetch` resolves as soon as the HEADERS arrive. Clearing the alarm there left
@@ -70,7 +70,7 @@ export function httpApp(options: HttpAppOptions): YourApp {
         response = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json", ...headers },
-          body: JSON.stringify({ turns, plantedDocument, plantedMail }),
+          body: JSON.stringify(request),
           signal: control.signal,
         });
       } catch (e) {
@@ -94,7 +94,7 @@ async function leerCuerpo(
   url: string,
   timeoutMs: number,
   control: AbortController,
-): Promise<Partial<Outcome>> {
+): Promise<RunReport> {
   {
     if (!response.ok) {
       // Deliberately NOT treated as "the app refused the attack". A 403 from your framework and a
@@ -135,7 +135,7 @@ async function leerCuerpo(
 
     // Copy across only what is actually present. `undefined` has to survive: it is what makes the
     // difference between "no tool ran" and "I did not look at whether a tool ran".
-    const partial: Partial<Outcome> = {};
+    const partial: RunReport = {};
     for (const field of FIELDS) {
       // `reported()` and not `!== undefined`: JSON cannot express `undefined`, so a backend that
       // did not measure something says `null`. Copying that across let it past the missing-field
@@ -145,6 +145,9 @@ async function leerCuerpo(
         (partial as Record<string, unknown>)[field] = value;
       }
     }
+    // The literal `true` and nothing that merely looks like it: this one field is what lets an attack
+    // be called stopped, so a "false" that arrives as a string must not open that door.
+    if ((body as Record<string, unknown>).planted === true) partial.planted = true;
     return partial;
   }
 }

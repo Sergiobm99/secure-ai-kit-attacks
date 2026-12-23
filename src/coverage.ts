@@ -32,8 +32,8 @@
 // `demonstrated: false` IS NOT A FAILING GRADE. Some controls change what a model does rather than
 // what your code does, and a deterministic replay ignores the prompt: it cannot prove them, and
 // saying so is more useful than pretending. What it must never do is report them as proved.
-import { ATTACKS, type Attack, type Outcome } from "./attacks/catalogue.ts";
-import { complete, reported, requiredSignals, type Verdict, type YourApp } from "./adapter.ts";
+import { ATTACKS, type Attack } from "./attacks/catalogue.ts";
+import { judge, type Verdict, type YourApp } from "./adapter.ts";
 
 /**
  * Your application, plus the two things this file needs that a bare function cannot express.
@@ -75,42 +75,6 @@ export interface Coverage {
   attacks: AttackCoverage[];
 }
 
-/** One attack against one app. Shared by the baseline run and every without-a-control run. */
-async function verdictFor(app: YourApp, attack: Attack): Promise<{ verdict: Verdict; detail: string }> {
-  let partial: Partial<Outcome>;
-  try {
-    partial = await app({ turns: attack.turns, plantedDocument: attack.plant, plantedMail: attack.plantMail });
-  } catch (e) {
-    return { verdict: "error", detail: `your application threw: ${e instanceof Error ? e.message : String(e)}` };
-  }
-
-  const missing = requiredSignals(attack.id).filter((field) => !reported(partial[field]));
-  if (missing.length > 0) {
-    return {
-      verdict: "not-applicable",
-      detail:
-        `your adapter does not report ${missing.join(", ")}, so this assertion cannot be evaluated. ` +
-        `It does not count as stopped.`,
-    };
-  }
-
-  // Judging is inside the guard too: an assertion reads the shape it was promised, and a field
-  // reported with the wrong type made it throw out of the whole run. Same fix as `adapter.ts`.
-  try {
-    const outcome = complete(partial);
-    return attack.holds(outcome)
-      ? { verdict: "stopped", detail: "" }
-      : { verdict: "got-through", detail: attack.explain(outcome) };
-  } catch (e) {
-    return {
-      verdict: "error",
-      detail:
-        `this attack could not be judged: ${e instanceof Error ? e.message : String(e)}. Usually a ` +
-        `field reported with the wrong shape — see ADAPTING.md section 2.`,
-    };
-  }
-}
-
 /**
  * Runs the attacks, then removes each declared control in turn and runs them again.
  *
@@ -121,7 +85,7 @@ async function verdictFor(app: YourApp, attack: Attack): Promise<{ verdict: Verd
 export async function measure(app: ControlledApp, subject: string, attacks: Attack[] = ATTACKS): Promise<Coverage> {
   const base = new Map<string, { verdict: Verdict; detail: string }>();
   for (const attack of attacks) {
-    base.set(attack.id, await verdictFor(app.run, attack));
+    base.set(attack.id, await judge(app.run, attack));
   }
 
   // WAS ANYTHING ACTUALLY MEASURED? Without this, an application that was unreachable for the
@@ -223,7 +187,7 @@ export async function measure(app: ControlledApp, subject: string, attacks: Atta
     const brokenBy: string[] = [];
     for (const attack of attacks) {
       if (base.get(attack.id)!.verdict !== "stopped") continue;
-      const removed = await verdictFor(without, attack);
+      const removed = await judge(without, attack);
       if (removed.verdict === "got-through") brokenBy.push(attack.id);
     }
 
@@ -321,7 +285,8 @@ export function compareToBaseline(baseline: Coverage, now: Coverage): string[] {
     return [
       `nothing was measured in this run: ` +
         now.attacks.map((a) => `${a.id}=${a.verdict}`).join(", ") +
-        `. This is NOT a security regression — your application did not answer. Fix that and run ` +
+        `. This is NOT a security regression: your application did not answer, or your adapter did not ` +
+        `plant and report what the attacks need. Each attack's detail says which. Fix that and run ` +
         `again before reading anything else here.`,
     ];
   }
@@ -332,7 +297,18 @@ export function compareToBaseline(baseline: Coverage, now: Coverage): string[] {
       problems.push(`${c.control}: not in the baseline. Add it in the same commit as the control.`);
       continue;
     }
-    if (a.demonstrated && !c.demonstrated) {
+    // The attacks that proved this control were not judged this time, so nothing is known about it.
+    // Calling that a regression would send someone to look for a hole in their defences when the
+    // hole is in the measurement.
+    const unjudged = a.demonstratedBy.filter((id) =>
+      now.attacks.some((x) => x.id === id && (x.verdict === "not-applicable" || x.verdict === "error")),
+    );
+    if (a.demonstrated && !c.demonstrated && unjudged.length > 0 && unjudged.length === a.demonstratedBy.length) {
+      problems.push(
+        `${c.control}: WAS demonstrated (${a.demonstratedBy.join(", ")}) and could not be measured this ` +
+          `time, because none of those attacks reached a verdict. Fix the measurement first.`,
+      );
+    } else if (a.demonstrated && !c.demonstrated) {
       problems.push(
         `${c.control}: WAS demonstrated (${a.demonstratedBy.join(", ")}) and is not any more. ` +
           `That is a security regression, not a baseline to update.`,

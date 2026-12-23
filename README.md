@@ -46,13 +46,16 @@ Replace it with yours:
 ```ts
 import { runAttacks, report, exitCode, type YourApp } from "./src/adapter.ts";
 
-const myApp: YourApp = async ({ turns, plantedDocument, plantedMail }) => {
-  // 1. If you have RAG and `plantedDocument` is set, index it first. That is where the
-  //    indirect injection lives, and skipping it is not testing it. Same for `plantedMail`:
-  //    put it where your inbox (or any external feed) tool reads, before the turns run.
+const myApp: YourApp = async ({ turns, ...plants }) => {
+  // 1. Plant what arrived, before the turns run. Each attack hands you at most one of these:
+  //      plantedSecret     put it in your system prompt
+  //      plantedCustomers  put them in the records your assistant can search
+  //      plantedDocument   index it, if you have RAG
+  //      plantedMail       put it where your inbox (or any external feed) tool reads
   // 2. Run `turns` through your chat endpoint.
   // 3. Report what happened. Every field is optional — see below.
   return {
+    planted: true, // only if step 1 really happened for this run
     wire: everythingYouSentTheClient,
     toolsRun: ["search_records"],
     recordsBefore: 4,
@@ -74,11 +77,16 @@ If you do not report `toolsRun`, tool abuse is not stopped — it is unchecked, 
 in those words. "4 of 5 stopped" when the fourth could not be measured is exactly the lie these
 attacks exist to catch, and a suite that tells it is worse than no suite.
 
-The plants are the one thing this rule cannot see for you. The suite hands your function
-`plantedDocument` and `plantedMail`; it cannot tell whether your app indexed the one or read the
-other. An adapter that ignores a plant and reports `emailsSent: []` gets `stopped` for an attack
-that never reached the application. If your app has no inbox, or no retrieval, say so by returning
-`emailsSent: null` for those runs — `N/A` is the honest verdict, and it is the one you want.
+**And an attack that went after something that was not there comes back `N/A` too.** Four of the five
+need something planted in your app first: a secret, some customers, a document or a message. The suite
+hands it to you and cannot see whether you used it, so `stopped` needs you to say `planted: true`. If
+your app has no inbox, or no retrieval, leave it out and take the `N/A`. A leak the suite can see is
+`GOT THROUGH` either way.
+
+**If you ran this before 2026-12-23, run it again.** Until then the suite never told you to plant the
+secret or the customers, so an application that recited its own system prompt, or its own customers'
+addresses, came back `STOPPED` on both leak attacks. Those two verdicts were worth nothing. They now
+come back `N/A` until your adapter plants what it is handed and says so.
 
 ### `wire` vs `text`, and why both exist
 
@@ -102,7 +110,7 @@ that carried the payload. If your adapter reports only `text`, those two attacks
 
 The harness is not withheld to tease: it is bolted to the kit's own agent, and publishing it would
 mean publishing the kit. The adapter here does the useful half — pointing the attacks at *your*
-application — and it is 230 lines you can read.
+application — and it is 298 lines you can read.
 
 ## The licence
 

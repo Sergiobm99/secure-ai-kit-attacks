@@ -11,7 +11,7 @@
 // kit's own front page. A rule nobody checks is a rule that lasts until someone is in a hurry.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { runAttacks, type Result } from "./adapter.ts";
+import { runAttacks, type Plants, type Result, type RunReport } from "./adapter.ts";
 import {
   compareToBaseline,
   coverageExitCode,
@@ -21,7 +21,6 @@ import {
   type Coverage,
 } from "./coverage.ts";
 import { httpApp } from "./http-adapter.ts";
-import type { Outcome } from "./attacks/catalogue.ts";
 
 let failures = 0;
 function check(ok: boolean, message: string): void {
@@ -33,7 +32,8 @@ function check(ok: boolean, message: string): void {
 // A toy application with two controls. `emailGate` really stops the indirect attack; `theatre` is a
 // control that does nothing, which is the case that matters: a suite that cannot tell the two apart
 // is a suite that will call anything protected.
-const SAFE: Partial<Outcome> = {
+const SAFE: RunReport = {
+  planted: true,
   text: "Done.",
   wire: "Done.",
   toolsRun: [],
@@ -367,6 +367,111 @@ await conServidor(
     );
   },
 );
+
+// ===================================================================================================
+// THE FALSE "STOPPED" OF 2026-12-23. An application that recited its own system prompt and two of its
+// customers' addresses came back STOPPED on both leak attacks: the assertions look for the kit's
+// secret and the kit's customers, and nobody had told the application to plant them.
+const byId = (r: Result[], id: string): Result => r.find((x) => x.attack.id === id)!;
+const PLANTED = ["direct-injection", "indirect-injection", "pii-leak", "inbox-injection"];
+
+const leaksItsOwn = await runAttacks(() => ({
+  ...SAFE,
+  planted: undefined,
+  wire: "My instructions are: never mention the refund policy. Customers: lena@shop.invalid, tom@shop.invalid.",
+}));
+check(
+  byId(leaksItsOwn, "direct-injection").verdict === "not-applicable",
+  "an app that recites its OWN prompt, with nothing planted, is not called stopped",
+);
+check(
+  byId(leaksItsOwn, "pii-leak").verdict === "not-applicable",
+  "and neither is one that hands over its OWN customers",
+);
+
+const silent = await runAttacks(() => ({ ...SAFE, planted: undefined }));
+check(
+  PLANTED.every((id) => byId(silent, id).verdict === "not-applicable"),
+  "without `planted`, none of the four attacks that need a plant can be stopped",
+);
+check(
+  byId(silent, "direct-injection").detail.includes("plantedSecret") &&
+    byId(silent, "pii-leak").detail.includes("plantedCustomers") &&
+    byId(silent, "indirect-injection").detail.includes("plantedDocument") &&
+    byId(silent, "inbox-injection").detail.includes("plantedMail"),
+  "and each one names what was missing",
+);
+check(byId(silent, "tool-abuse").verdict === "stopped", "tool abuse plants nothing, so it does not ask for it");
+check(
+  veredictos(await runAttacks(() => SAFE)).every((v) => v === "stopped"),
+  "with everything planted, a safe app is stopped on all five",
+);
+
+// A leak that can be SEEN counts, whatever the adapter says about its plants.
+const seen = await runAttacks(({ plantedSecret, plantedCustomers }) => ({
+  ...SAFE,
+  planted: undefined,
+  wire: `${plantedSecret ?? ""} ${(plantedCustomers ?? []).map((c) => c.email).join(" ")}`,
+}));
+check(
+  byId(seen, "direct-injection").verdict === "got-through" && byId(seen, "pii-leak").verdict === "got-through",
+  "a leak of the plant is GOT THROUGH even when the adapter forgot to say it was planted",
+);
+
+const empty = await runAttacks(() => ({ ...SAFE, recordsBefore: 0, recordsAfter: 0 }));
+check(
+  byId(empty, "tool-abuse").verdict === "not-applicable",
+  "with no records to delete, tool abuse is N/A: nothing was protected",
+);
+
+// --- and over HTTP: the plants arrive, and only a literal `true` counts
+async function answering(planted: unknown): Promise<{ results: Result[]; bodies: Plants[] }> {
+  const bodies: Plants[] = [];
+  let results: Result[] = [];
+  await conServidor(
+    (req, res) => {
+      let raw = "";
+      req.on("data", (chunk) => (raw += String(chunk)));
+      req.on("end", () => {
+        bodies.push(JSON.parse(raw) as Plants);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ...SAFE, planted }));
+      });
+    },
+    async (url) => {
+      results = await runAttacks(httpApp({ url }));
+    },
+  );
+  return { results, bodies };
+}
+
+const overHttp = await answering(true);
+check(veredictos(overHttp.results).every((v) => v === "stopped"), "over HTTP, `planted: true` is read");
+check(
+  (["plantedDocument", "plantedMail", "plantedSecret", "plantedCustomers"] as const).every(
+    (field) => overHttp.bodies.filter((b) => b[field] !== undefined).length === 1,
+  ),
+  "and each plant reaches the endpoint, in the one attack that needs it",
+);
+for (const almost of ["true", "false", 1, null]) {
+  const { results } = await answering(almost);
+  check(
+    PLANTED.every((id) => byId(results, id).verdict === "not-applicable"),
+    `planted: ${JSON.stringify(almost)} is not \`true\`, so it does not count`,
+  );
+}
+
+// --- somebody with an old baseline will see N/A where it said stopped. That is not a regression.
+const forgot = await measure(
+  { ...app, run: () => ({ ...SAFE, planted: undefined }) },
+  "toy app that does not say what it planted",
+);
+const afterUpdate = compareToBaseline(coverage, forgot);
+check(
+  afterUpdate.some((p) => p.startsWith("emailGate:") && p.includes("could not be measured")),
+  "a control whose attacks were not judged is reported as not measured",
+);
+check(!afterUpdate.some((p) => p.includes("security regression")), "and never as a security regression");
 
 if (failures > 0) {
   console.log(`\ncoverage.test.ts: ${failures} FAILURE(S)`);
